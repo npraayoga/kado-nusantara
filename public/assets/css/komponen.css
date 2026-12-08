@@ -44,6 +44,9 @@
     padding-block: var(--ruang-3);
 }
 .wordmark {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tinggi-sentuh);
     font-family: var(--font-judul);
     font-weight: 600;
     font-size: var(--teks-l);
@@ -100,9 +103,15 @@
 /* Gambar hero dipasang lewat CSS; bila berkas belum ada, latar lembut tetap tampil rapi. */
 .hero {
     background-color: var(--warna-aksen-lembut);
-    background-image: url("../images/hero/beranda.jpg");
-    background-size: cover;
-    background-position: center;
+}
+/* Ilustrasi hanya di layar lebar; di layar sempit teks harus tetap mudah dibaca. */
+@media (min-width: 768px) {
+    .hero {
+        background-image: url("../images/hero/beranda.jpg"), url("../images/hero/beranda.svg");
+        background-size: cover;
+        background-position: right center;
+        background-repeat: no-repeat;
+    }
 }
 .hero__isi { padding-block: var(--ruang-12); }
 .hero__isi h1, .hero__isi p { max-width: 36rem; }

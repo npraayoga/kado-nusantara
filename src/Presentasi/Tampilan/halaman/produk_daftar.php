@@ -109,6 +109,7 @@ $adaFilter = $chip !== [];
             <a class="tombol tombol--utama" href="/produk">Lihat Semua Produk</a>
         </div>
     <?php else: ?>
+        <h2 class="sr-saja">Daftar produk</h2>
         <div class="grid-produk">
             <?php foreach ($hasil->daftarProduk as $produk): ?>
                 <?= $penyaji->komponen('kartu_produk', ['produk' => $produk]) ?>

@@ -13,7 +13,7 @@ $habis = $produk->stok() === 0;
             <input type="hidden" name="jumlah" value="1">
             <input type="hidden" name="kembali" value="<?= $penyaji->esc($penyaji->urlSaatIni()) ?>">
             <button class="tombol tombol--sekunder tombol--penuh" type="submit">
-                Tambah<span class="sr-saja"> <?= $penyaji->esc($produk->nama) ?></span> ke keranjang
+                Tambah <span class="sr-saja"><?= $penyaji->esc($produk->nama) ?> </span>ke keranjang
             </button>
         </form>
     <?php endif; ?>

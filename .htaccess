@@ -17,3 +17,9 @@ DirectoryIndex index.php
 <FilesMatch "(^\.|\.(md|sql|log)$)">
     Require all denied
 </FilesMatch>
+
+# Header keamanan dasar (diabaikan bila mod_headers tidak tersedia).
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

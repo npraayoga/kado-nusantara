@@ -163,16 +163,23 @@ final class PenyajiTampilan
     }
 
     /**
-     * URL gambar produk bila berkasnya benar-benar ada; null bila belum diunggah
-     * sehingga templat bisa menampilkan wadah pengganti yang rapi.
+     * URL gambar produk. Urutan: foto asli bila ada; ilustrasi bawaan (.svg dengan nama yang sama) bila
+     * foto belum dipasang; null bila keduanya tidak ada sehingga templat memakai wadah pengganti.
      */
     public function urlGambar(?string $gambar): ?string
     {
         if ($gambar === null || $gambar === '' || str_contains($gambar, '..')) {
             return null;
         }
+        if (is_file($this->folderPublik . '/' . $gambar)) {
+            return '/public/' . $gambar;
+        }
+        $bawaan = (string) preg_replace('/\.[A-Za-z0-9]+$/', '.svg', $gambar);
+        if (str_starts_with($bawaan, 'assets/images/produk/') && is_file($this->folderPublik . '/' . $bawaan)) {
+            return '/public/' . $bawaan;
+        }
 
-        return is_file($this->folderPublik . '/' . $gambar) ? '/public/' . $gambar : null;
+        return null;
     }
 
     /** @param array<string, string|int|null> $parameter */

@@ -1,6 +1,4 @@
-# Folder unggahan: jangan pernah menjalankan skrip, hanya sajikan berkas.
-Options -Indexes -ExecCGI
-RemoveHandler .php .phtml .php3 .php4 .php5 .phar
-<FilesMatch "\.(php|phtml|phar)$">
+# Folder unggahan: hanya sajikan berkas, jangan pernah menjalankan skrip.
+<FilesMatch "\.(php|phtml|phar|php[0-9])$">
     Require all denied
 </FilesMatch>

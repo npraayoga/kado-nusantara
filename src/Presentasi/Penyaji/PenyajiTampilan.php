@@ -41,7 +41,8 @@ final class PenyajiTampilan
     /** @param array<string, mixed> $data */
     public function render(string $halaman, array $data = [], string $tataLetak = 'utama'): string
     {
-        $konten = $this->muat('halaman/' . $halaman, $data);
+        // Halaman admin ada di Tampilan/admin, halaman pelanggan di Tampilan/halaman.
+        $konten = $this->muat(str_starts_with($halaman, 'admin/') ? $halaman : 'halaman/' . $halaman, $data);
 
         return $this->muat('tata_letak/' . $tataLetak, $data + ['konten' => $konten]);
     }

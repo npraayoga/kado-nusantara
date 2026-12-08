@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace KadoNusantara\Bootstrap;
 
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\AmbilProdukAdmin;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\DaftarPesananAdmin;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\DaftarProdukAdmin;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\RingkasanDashboard;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\SimpanProduk;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\UbahStatusPesanan;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\UbahStatusProduk;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Admin\UbahStokProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Autentikasi\DaftarAkun;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Autentikasi\KeluarAkun;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Autentikasi\MasukAkun;
@@ -27,10 +35,12 @@ use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\SimulasiBayar;
 use KadoNusantara\Aplikasi\Kontrak\PengelolaTransaksi;
 use KadoNusantara\Aplikasi\Kontrak\PenyimpanKeranjang;
 use KadoNusantara\Aplikasi\Kontrak\PenghashKataSandi;
+use KadoNusantara\Aplikasi\Kontrak\PenyimpanBerkas;
 use KadoNusantara\Aplikasi\Kontrak\PenyimpanFlash;
 use KadoNusantara\Aplikasi\Kontrak\SesiPengguna;
 use KadoNusantara\Aplikasi\Kontrak\TokenCsrf;
 use KadoNusantara\Domain\Layanan\PembuatKodePesanan;
+use KadoNusantara\Domain\Layanan\PembuatSlug;
 use KadoNusantara\Domain\Layanan\PembuatReferensiPembayaran;
 use KadoNusantara\Domain\Layanan\PenyusunRekomendasi;
 use KadoNusantara\Domain\Repositori\RepositoriKategori;
@@ -47,12 +57,16 @@ use KadoNusantara\Infrastruktur\BasisData\RepositoriPesananPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriRekomendasiPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriPenggunaPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriProdukPdo;
+use KadoNusantara\Infrastruktur\Berkas\PenyimpanBerkasLokal;
 use KadoNusantara\Infrastruktur\Keamanan\PenghashKataSandiBawaan;
 use KadoNusantara\Infrastruktur\Keamanan\TokenCsrfSesi;
 use KadoNusantara\Infrastruktur\Sesi\PenyimpanFlashSesi;
 use KadoNusantara\Infrastruktur\Sesi\PenyimpanKeranjangSesi;
 use KadoNusantara\Infrastruktur\Sesi\SesiPenggunaPhp;
 use KadoNusantara\Presentasi\Http\PenggunaMasuk;
+use KadoNusantara\Presentasi\Pengendali\Admin\PengendaliDashboard;
+use KadoNusantara\Presentasi\Pengendali\Admin\PengendaliPesananAdmin;
+use KadoNusantara\Presentasi\Pengendali\Admin\PengendaliProdukAdmin;
 use KadoNusantara\Presentasi\Pengendali\PengendaliAutentikasi;
 use KadoNusantara\Presentasi\Pengendali\PengendaliBeranda;
 use KadoNusantara\Presentasi\Pengendali\PengendaliCheckout;
@@ -141,6 +155,35 @@ final class Kontainer
                 new DaftarPesananPelanggan($this->repositoriPesanan()),
                 new AmbilDetailPesanan($this->repositoriPesanan()),
                 new BatalkanPesanan($this->repositoriPesanan(), $this->repositoriProduk(), $this->pengelolaTransaksi()),
+                $this->pengendaliGalat(),
+            ),
+            PengendaliDashboard::class => new PengendaliDashboard(
+                $this->penyaji(),
+                new RingkasanDashboard($this->repositoriPesanan(), $this->repositoriProduk(), (int) $this->konfigurasi['batas_stok_menipis']),
+            ),
+            PengendaliProdukAdmin::class => new PengendaliProdukAdmin(
+                $this->penyaji(),
+                $this->flash(),
+                new DaftarProdukAdmin($this->repositoriProduk()),
+                new AmbilProdukAdmin($this->repositoriProduk()),
+                new SimpanProduk($this->repositoriProduk(), $this->repositoriKategori(), $this->penyimpanBerkas(), new PembuatSlug()),
+                new UbahStatusProduk($this->repositoriProduk()),
+                new UbahStokProduk($this->repositoriProduk()),
+                new DaftarKategori($this->repositoriKategori()),
+                $this->pengendaliGalat(),
+            ),
+            PengendaliPesananAdmin::class => new PengendaliPesananAdmin(
+                $this->penyaji(),
+                $this->flash(),
+                $this->penggunaMasuk(),
+                new DaftarPesananAdmin($this->repositoriPesanan()),
+                new AmbilDetailPesanan($this->repositoriPesanan()),
+                new UbahStatusPesanan(
+                    $this->repositoriPesanan(),
+                    $this->repositoriPembayaran(),
+                    new BatalkanPesanan($this->repositoriPesanan(), $this->repositoriProduk(), $this->pengelolaTransaksi()),
+                    $this->pengelolaTransaksi(),
+                ),
                 $this->pengendaliGalat(),
             ),
             PengendaliGalat::class => $this->pengendaliGalat(),
@@ -288,6 +331,11 @@ final class Kontainer
     private function flash(): PenyimpanFlash
     {
         return $this->cache[PenyimpanFlash::class] ??= new PenyimpanFlashSesi();
+    }
+
+    private function penyimpanBerkas(): PenyimpanBerkas
+    {
+        return $this->cache[PenyimpanBerkas::class] ??= new PenyimpanBerkasLokal($this->akar . '/public');
     }
 
     private function penghashKataSandi(): PenghashKataSandi

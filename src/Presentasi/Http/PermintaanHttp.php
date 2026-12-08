@@ -20,6 +20,26 @@ final class PermintaanHttp
     ) {
     }
 
+    public function nilaiQuery(string $kunci): string
+    {
+        $nilai = $this->query[$kunci] ?? '';
+
+        return is_string($nilai) ? trim($nilai) : '';
+    }
+
+    public function nilaiIsi(string $kunci): string
+    {
+        $nilai = $this->isi[$kunci] ?? '';
+
+        return is_string($nilai) ? trim($nilai) : '';
+    }
+
+    /** URL penuh (jalur + query) untuk dipakai sebagai tujuan kembali setelah login. */
+    public function urlSaatIni(): string
+    {
+        return $this->jalur . ($this->query === [] ? '' : '?' . http_build_query($this->query));
+    }
+
     public static function dariGlobal(): self
     {
         $jalur = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);

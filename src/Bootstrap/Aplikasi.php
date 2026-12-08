@@ -7,6 +7,7 @@ namespace KadoNusantara\Bootstrap;
 use KadoNusantara\Infrastruktur\Sesi\PemulaSesi;
 use KadoNusantara\Presentasi\Http\PermintaanHttp;
 use KadoNusantara\Presentasi\Http\ResponsHttp;
+use KadoNusantara\Presentasi\Penjaga\PenjagaCsrf;
 use KadoNusantara\Presentasi\Rute\Perute;
 use Throwable;
 
@@ -46,6 +47,15 @@ final class Aplikasi
 
         if ($hasil === null) {
             return $kontainer->pengendaliGalat()->tidakDitemukan();
+        }
+
+        // CSRF dicek untuk semua POST, lalu penjaga khusus rute (login/admin/tamu).
+        $daftarPenjaga = [PenjagaCsrf::class, ...$hasil->penjaga];
+        foreach ($daftarPenjaga as $kelasPenjaga) {
+            $penolakan = $kontainer->penjaga($kelasPenjaga)->periksa($permintaan);
+            if ($penolakan !== null) {
+                return $penolakan;
+            }
         }
 
         $pengendali = $kontainer->pengendali($hasil->kelasPengendali);

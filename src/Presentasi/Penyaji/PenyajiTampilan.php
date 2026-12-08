@@ -4,15 +4,33 @@ declare(strict_types=1);
 
 namespace KadoNusantara\Presentasi\Penyaji;
 
+use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\DaftarKategori;
+use KadoNusantara\Aplikasi\Kontrak\IdentitasSesi;
+use KadoNusantara\Aplikasi\Kontrak\PenyimpanFlash;
+use KadoNusantara\Aplikasi\Kontrak\SesiPengguna;
+use KadoNusantara\Aplikasi\Kontrak\TokenCsrf;
+use KadoNusantara\Domain\Entitas\Kategori;
 use RuntimeException;
+use Throwable;
 
-/** Merender templat PHP dan menyediakan pembantu tampilan (escape, format harga, URL aset). */
+/** Merender templat PHP dan menyediakan pembantu tampilan (escape, format harga, URL aset, formulir). */
 final class PenyajiTampilan
 {
+    /** @var array{nilai: array<string, string>, galat: array<string, string>}|null */
+    private ?array $formulir = null;
+
+    /** @var list<Kategori>|null */
+    private ?array $kategori = null;
+
     /** @param array<string, mixed> $konfigurasi */
     public function __construct(
         private readonly string $folderTampilan,
+        private readonly string $folderPublik,
         private readonly array $konfigurasi,
+        private readonly SesiPengguna $sesi,
+        private readonly TokenCsrf $tokenCsrf,
+        private readonly PenyimpanFlash $flash,
+        private readonly DaftarKategori $daftarKategori,
     ) {
     }
 
@@ -22,6 +40,12 @@ final class PenyajiTampilan
         $konten = $this->muat('halaman/' . $halaman, $data);
 
         return $this->muat('tata_letak/' . $tataLetak, $data + ['konten' => $konten]);
+    }
+
+    /** @param array<string, mixed> $data */
+    public function komponen(string $nama, array $data = []): string
+    {
+        return $this->muat('komponen/' . $nama, $data);
     }
 
     public function esc(string|int|float|null $nilai): string
@@ -44,10 +68,98 @@ final class PenyajiTampilan
         return (string) ($this->konfigurasi['nama_toko'] ?? 'Kado Nusantara');
     }
 
-    /** @param array<string, mixed> $data */
-    public function komponen(string $nama, array $data = []): string
+    public function identitas(): ?IdentitasSesi
     {
-        return $this->muat('komponen/' . $nama, $data);
+        return $this->sesi->identitas();
+    }
+
+    public function namaDepan(): string
+    {
+        $nama = $this->identitas()?->nama ?? '';
+
+        return explode(' ', trim($nama))[0];
+    }
+
+    public function bidangCsrf(): string
+    {
+        return '<input type="hidden" name="_token" value="' . $this->esc($this->tokenCsrf->token()) . '">';
+    }
+
+    public function tokenCsrf(): string
+    {
+        return $this->tokenCsrf->token();
+    }
+
+    /** @return list<array{jenis: string, teks: string}> */
+    public function pesanKilat(): array
+    {
+        return $this->flash->ambilPesan();
+    }
+
+    public function nilaiLama(string $kolom, string $bawaan = ''): string
+    {
+        return $this->dataFormulir()['nilai'][$kolom] ?? $bawaan;
+    }
+
+    public function galat(string $kolom): ?string
+    {
+        return $this->dataFormulir()['galat'][$kolom] ?? null;
+    }
+
+    /** @return array<string, string> */
+    public function semuaGalat(): array
+    {
+        return $this->dataFormulir()['galat'];
+    }
+
+    /** @return list<Kategori> */
+    public function kategoriNavigasi(): array
+    {
+        if ($this->kategori === null) {
+            try {
+                $this->kategori = $this->daftarKategori->jalankan();
+            } catch (Throwable) {
+                $this->kategori = []; // halaman galat tetap bisa tampil walau basis data bermasalah
+            }
+        }
+
+        return $this->kategori;
+    }
+
+    public function jumlahKeranjang(): int
+    {
+        return 0;
+    }
+
+    /**
+     * URL gambar produk bila berkasnya benar-benar ada; null bila belum diunggah
+     * sehingga templat bisa menampilkan wadah pengganti yang rapi.
+     */
+    public function urlGambar(?string $gambar): ?string
+    {
+        if ($gambar === null || $gambar === '' || str_contains($gambar, '..')) {
+            return null;
+        }
+
+        return is_file($this->folderPublik . '/' . $gambar) ? '/public/' . $gambar : null;
+    }
+
+    /** @param array<string, string|int|null> $parameter */
+    public function urlKatalog(array $parameter = []): string
+    {
+        $bersih = array_filter($parameter, static fn ($nilai): bool => $nilai !== null && $nilai !== '');
+
+        return '/produk' . ($bersih === [] ? '' : '?' . http_build_query($bersih));
+    }
+
+    /** @return array{nilai: array<string, string>, galat: array<string, string>} */
+    private function dataFormulir(): array
+    {
+        if ($this->formulir === null) {
+            $this->formulir = $this->flash->ambilFormulir();
+        }
+
+        return $this->formulir;
     }
 
     /** @param array<string, mixed> $data */

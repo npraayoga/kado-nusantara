@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KadoNusantara\Infrastruktur\BasisData;
+
+use DateTimeImmutable;
+use KadoNusantara\Domain\Entitas\Produk;
+use KadoNusantara\Domain\Nilai\FilterProduk;
+use KadoNusantara\Domain\Nilai\HalamanProduk;
+use KadoNusantara\Domain\Nilai\StatusPesanan;
+use KadoNusantara\Domain\Nilai\UrutanProduk;
+use KadoNusantara\Domain\Repositori\RepositoriProduk;
+use PDO;
+
+final class RepositoriProdukPdo implements RepositoriProduk
+{
+    /** Jumlah produk teratas yang diberi lencana "Terlaris". */
+    private const JUMLAH_LENCANA_TERLARIS = 4;
+
+    private const KOLOM_DASAR = 'p.*, k.nama AS kategori_nama, k.slug AS kategori_slug';
+
+    /** @var list<int>|null */
+    private ?array $idTerlaris = null;
+
+    public function __construct(private readonly KoneksiBasisData $koneksi)
+    {
+    }
+
+    public function cari(FilterProduk $filter, int $halaman, int $ukuranHalaman): HalamanProduk
+    {
+        [$kondisi, $parameter] = $this->susunKondisi($filter);
+        $pdo = $this->koneksi->ambil();
+
+        $hitung = $pdo->prepare('SELECT COUNT(*) FROM produk p JOIN kategori k ON k.id = p.kategori_id WHERE ' . $kondisi);
+        $hitung->execute($parameter);
+        $total = (int) $hitung->fetchColumn();
+
+        $totalHalaman = max(1, (int) ceil($total / $ukuranHalaman));
+        $halaman = min(max(1, $halaman), $totalHalaman);
+
+        $sql = 'SELECT ' . self::KOLOM_DASAR . ', COALESCE(t.terjual, 0) AS total_terjual
+                FROM produk p
+                JOIN kategori k ON k.id = p.kategori_id
+                LEFT JOIN (' . $this->subkuerTerjual() . ') t ON t.produk_id = p.id
+                WHERE ' . $kondisi . '
+                ORDER BY ' . $this->urutanSql($filter->urutan) . '
+                LIMIT :batas OFFSET :geser';
+        $pernyataan = $pdo->prepare($sql);
+        foreach ($parameter as $nama => $nilai) {
+            $pernyataan->bindValue(':' . $nama, $nilai, is_int($nilai) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $pernyataan->bindValue(':batas', $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->bindValue(':geser', ($halaman - 1) * $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->execute();
+
+        return new HalamanProduk($this->petakanBanyak($pernyataan->fetchAll()), $total, $halaman, $ukuranHalaman);
+    }
+
+    public function cariAktifBerdasarkanSlug(string $slug): ?Produk
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id
+             WHERE p.slug = :slug AND p.aktif = 1 LIMIT 1',
+        );
+        $pernyataan->execute(['slug' => $slug]);
+        $baris = $pernyataan->fetch();
+
+        return $baris === false ? null : $this->petakan($baris);
+    }
+
+    public function terbaru(int $jumlah): array
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id
+             WHERE p.aktif = 1 ORDER BY p.dibuat_pada DESC, p.id DESC LIMIT :batas',
+        );
+        $pernyataan->bindValue(':batas', $jumlah, PDO::PARAM_INT);
+        $pernyataan->execute();
+
+        return $this->petakanBanyak($pernyataan->fetchAll());
+    }
+
+    /** @return array{0: string, 1: array<string, string|int>} */
+    private function susunKondisi(FilterProduk $filter): array
+    {
+        $kondisi = ['p.aktif = 1'];
+        $parameter = [];
+
+        if ($filter->kataKunci !== null && $filter->kataKunci !== '') {
+            // Karakter khusus LIKE di-escape agar "50%" dicari sebagai teks biasa.
+            $pola = '%' . addcslashes($filter->kataKunci, '\\%_') . '%';
+            $kondisi[] = '(p.nama LIKE :kata_nama OR p.deskripsi LIKE :kata_deskripsi)';
+            $parameter['kata_nama'] = $pola;
+            $parameter['kata_deskripsi'] = $pola;
+        }
+        if ($filter->slugKategori !== null && $filter->slugKategori !== '') {
+            $kondisi[] = 'k.slug = :slug_kategori';
+            $parameter['slug_kategori'] = $filter->slugKategori;
+        }
+        if ($filter->hargaMin !== null) {
+            $kondisi[] = 'p.harga >= :harga_min';
+            $parameter['harga_min'] = $filter->hargaMin;
+        }
+        if ($filter->hargaMaks !== null) {
+            $kondisi[] = 'p.harga <= :harga_maks';
+            $parameter['harga_maks'] = $filter->hargaMaks;
+        }
+
+        return [implode(' AND ', $kondisi), $parameter];
+    }
+
+    private function urutanSql(UrutanProduk $urutan): string
+    {
+        return match ($urutan) {
+            UrutanProduk::Terbaru => 'p.dibuat_pada DESC, p.id DESC',
+            UrutanProduk::HargaTerendah => 'p.harga ASC, p.id ASC',
+            UrutanProduk::HargaTertinggi => 'p.harga DESC, p.id ASC',
+            UrutanProduk::Terlaris => 'total_terjual DESC, p.id ASC',
+        };
+    }
+
+    private function subkuerTerjual(): string
+    {
+        return 'SELECT ip.produk_id, SUM(ip.jumlah) AS terjual
+                FROM item_pesanan ip
+                JOIN pesanan o ON o.id = ip.pesanan_id
+                WHERE o.status IN (' . $this->daftarStatusValid() . ')
+                GROUP BY ip.produk_id';
+    }
+
+    private function daftarStatusValid(): string
+    {
+        return "'" . implode("','", StatusPesanan::nilaiValid()) . "'";
+    }
+
+    /** @return list<int> */
+    private function ambilIdTerlaris(): array
+    {
+        if ($this->idTerlaris === null) {
+            $pernyataan = $this->koneksi->ambil()->prepare(
+                'SELECT ip.produk_id FROM item_pesanan ip
+                 JOIN pesanan o ON o.id = ip.pesanan_id
+                 WHERE o.status IN (' . $this->daftarStatusValid() . ')
+                 GROUP BY ip.produk_id
+                 ORDER BY SUM(ip.jumlah) DESC, ip.produk_id ASC
+                 LIMIT :batas',
+            );
+            $pernyataan->bindValue(':batas', self::JUMLAH_LENCANA_TERLARIS, PDO::PARAM_INT);
+            $pernyataan->execute();
+            $this->idTerlaris = array_map('intval', $pernyataan->fetchAll(PDO::FETCH_COLUMN));
+        }
+
+        return $this->idTerlaris;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $barisBanyak
+     * @return list<Produk>
+     */
+    private function petakanBanyak(array $barisBanyak): array
+    {
+        return array_map(fn (array $baris): Produk => $this->petakan($baris), $barisBanyak);
+    }
+
+    /** @param array<string, mixed> $baris */
+    private function petakan(array $baris): Produk
+    {
+        return new Produk(
+            (int) $baris['id'],
+            (int) $baris['kategori_id'],
+            $baris['kategori_nama'],
+            $baris['kategori_slug'],
+            $baris['nama'],
+            $baris['slug'],
+            $baris['deskripsi'],
+            (int) $baris['harga'],
+            (int) $baris['stok'],
+            $baris['gambar'],
+            (bool) $baris['aktif'],
+            new DateTimeImmutable($baris['dibuat_pada']),
+            in_array((int) $baris['id'], $this->ambilIdTerlaris(), true),
+        );
+    }
+}

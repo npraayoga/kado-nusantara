@@ -8,11 +8,13 @@ use DateTimeImmutable;
 use KadoNusantara\Domain\Entitas\ItemPesanan;
 use KadoNusantara\Domain\Entitas\Pembayaran;
 use KadoNusantara\Domain\Entitas\Pesanan;
+use KadoNusantara\Domain\Nilai\HalamanPesanan;
 use KadoNusantara\Domain\Nilai\MetodePembayaran;
 use KadoNusantara\Domain\Nilai\MetodePengiriman;
 use KadoNusantara\Domain\Nilai\StatusPembayaran;
 use KadoNusantara\Domain\Nilai\StatusPesanan;
 use KadoNusantara\Domain\Repositori\RepositoriPesanan;
+use PDO;
 use RuntimeException;
 
 final class RepositoriPesananPdo implements RepositoriPesanan
@@ -120,6 +122,73 @@ final class RepositoriPesananPdo implements RepositoriPesanan
     {
         $pernyataan = $this->koneksi->ambil()->prepare('UPDATE pesanan SET status = :status WHERE id = :id');
         $pernyataan->execute(['status' => $status->value, 'id' => $id]);
+    }
+
+    public function cariUntukAdmin(?StatusPesanan $status, ?string $kataKunciKode, int $halaman, int $ukuranHalaman): HalamanPesanan
+    {
+        $kondisi = ['1 = 1'];
+        $parameter = [];
+        if ($status !== null) {
+            $kondisi[] = 'o.status = :status';
+            $parameter['status'] = $status->value;
+        }
+        if ($kataKunciKode !== null && $kataKunciKode !== '') {
+            $kondisi[] = 'o.kode_pesanan LIKE :kode';
+            $parameter['kode'] = '%' . addcslashes($kataKunciKode, '\\%_') . '%';
+        }
+        $where = implode(' AND ', $kondisi);
+        $pdo = $this->koneksi->ambil();
+
+        $hitung = $pdo->prepare('SELECT COUNT(*) FROM pesanan o WHERE ' . $where);
+        $hitung->execute($parameter);
+        $total = (int) $hitung->fetchColumn();
+        $halaman = min(max(1, $halaman), max(1, (int) ceil($total / $ukuranHalaman)));
+
+        $pernyataan = $pdo->prepare(
+            'SELECT o.*, u.nama AS nama_pemesan FROM pesanan o JOIN pengguna u ON u.id = o.pengguna_id
+             WHERE ' . $where . ' ORDER BY o.dibuat_pada DESC, o.id DESC LIMIT :batas OFFSET :geser',
+        );
+        foreach ($parameter as $nama => $nilai) {
+            $pernyataan->bindValue(':' . $nama, $nilai);
+        }
+        $pernyataan->bindValue(':batas', $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->bindValue(':geser', ($halaman - 1) * $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->execute();
+        $barisBanyak = $pernyataan->fetchAll();
+        $itemPerPesanan = $this->ambilItem(array_map(static fn (array $b): int => (int) $b['id'], $barisBanyak));
+
+        $daftar = array_map(
+            fn (array $baris): Pesanan => $this->petakan($baris, $itemPerPesanan[(int) $baris['id']] ?? [], null),
+            $barisBanyak,
+        );
+
+        return new HalamanPesanan($daftar, $total, $halaman, $ukuranHalaman);
+    }
+
+    public function hitungPerStatus(): array
+    {
+        $hasil = [];
+        foreach (StatusPesanan::cases() as $status) {
+            $hasil[$status->value] = 0;
+        }
+        foreach ($this->koneksi->ambil()->query('SELECT status, COUNT(*) AS jumlah FROM pesanan GROUP BY status')->fetchAll() as $baris) {
+            $hasil[$baris['status']] = (int) $baris['jumlah'];
+        }
+
+        return $hasil;
+    }
+
+    public function totalPenjualanValid(): int
+    {
+        return (int) $this->koneksi->ambil()
+            ->query('SELECT COALESCE(SUM(total), 0) FROM pesanan WHERE status IN (' . KuerPenjualan::daftarStatusValid() . ')')
+            ->fetchColumn();
+    }
+
+    public function ubahNomorResi(int $id, ?string $nomorResi): void
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare('UPDATE pesanan SET nomor_resi = :resi WHERE id = :id');
+        $pernyataan->execute(['resi' => $nomorResi, 'id' => $id]);
     }
 
     /**

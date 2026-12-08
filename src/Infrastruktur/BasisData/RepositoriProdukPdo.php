@@ -6,6 +6,8 @@ namespace KadoNusantara\Infrastruktur\BasisData;
 
 use DateTimeImmutable;
 use KadoNusantara\Domain\Entitas\Produk;
+use KadoNusantara\Domain\Nilai\DataProduk;
+use KadoNusantara\Domain\Nilai\FilterAdminProduk;
 use KadoNusantara\Domain\Nilai\FilterProduk;
 use KadoNusantara\Domain\Nilai\HalamanProduk;
 use KadoNusantara\Domain\Nilai\UrutanProduk;
@@ -145,6 +147,124 @@ final class RepositoriProdukPdo implements RepositoriProduk
         }
 
         return $hasil;
+    }
+
+    public function cariBerdasarkanId(int $id): ?Produk
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id WHERE p.id = :id LIMIT 1',
+        );
+        $pernyataan->execute(['id' => $id]);
+        $baris = $pernyataan->fetch();
+
+        return $baris === false ? null : $this->petakan($baris);
+    }
+
+    public function cariUntukAdmin(FilterAdminProduk $filter, int $halaman, int $ukuranHalaman): HalamanProduk
+    {
+        $kondisi = ['1 = 1'];
+        $parameter = [];
+        if ($filter->kataKunci !== null && $filter->kataKunci !== '') {
+            $kondisi[] = 'p.nama LIKE :kata';
+            $parameter['kata'] = '%' . addcslashes($filter->kataKunci, '\\%_') . '%';
+        }
+        if ($filter->kategoriId !== null) {
+            $kondisi[] = 'p.kategori_id = :kategori';
+            $parameter['kategori'] = $filter->kategoriId;
+        }
+        if ($filter->status === 'aktif' || $filter->status === 'nonaktif') {
+            $kondisi[] = 'p.aktif = ' . ($filter->status === 'aktif' ? '1' : '0');
+        }
+        $where = implode(' AND ', $kondisi);
+        $pdo = $this->koneksi->ambil();
+
+        $hitung = $pdo->prepare('SELECT COUNT(*) FROM produk p WHERE ' . $where);
+        $hitung->execute($parameter);
+        $total = (int) $hitung->fetchColumn();
+        $halaman = min(max(1, $halaman), max(1, (int) ceil($total / $ukuranHalaman)));
+
+        $pernyataan = $pdo->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id
+             WHERE ' . $where . ' ORDER BY p.nama ASC, p.id ASC LIMIT :batas OFFSET :geser',
+        );
+        foreach ($parameter as $nama => $nilai) {
+            $pernyataan->bindValue(':' . $nama, $nilai, is_int($nilai) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $pernyataan->bindValue(':batas', $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->bindValue(':geser', ($halaman - 1) * $ukuranHalaman, PDO::PARAM_INT);
+        $pernyataan->execute();
+
+        return new HalamanProduk($this->petakanBanyak($pernyataan->fetchAll()), $total, $halaman, $ukuranHalaman);
+    }
+
+    public function daftarStokMenipis(int $batas): array
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id
+             WHERE p.aktif = 1 AND p.stok <= :batas ORDER BY p.stok ASC, p.nama ASC',
+        );
+        $pernyataan->bindValue(':batas', $batas, PDO::PARAM_INT);
+        $pernyataan->execute();
+
+        return $this->petakanBanyak($pernyataan->fetchAll());
+    }
+
+    public function slugSudahAda(string $slug, ?int $kecualiId = null): bool
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare('SELECT 1 FROM produk WHERE slug = :slug AND id <> :kecuali LIMIT 1');
+        $pernyataan->execute(['slug' => $slug, 'kecuali' => $kecualiId ?? 0]);
+
+        return $pernyataan->fetchColumn() !== false;
+    }
+
+    public function buat(DataProduk $data, string $slug): Produk
+    {
+        $pdo = $this->koneksi->ambil();
+        $pernyataan = $pdo->prepare(
+            'INSERT INTO produk (kategori_id, nama, slug, deskripsi, harga, stok, gambar, aktif)
+             VALUES (:kategori, :nama, :slug, :deskripsi, :harga, :stok, :gambar, 1)',
+        );
+        $pernyataan->execute([
+            'kategori' => $data->kategoriId,
+            'nama' => $data->nama,
+            'slug' => $slug,
+            'deskripsi' => $data->deskripsi,
+            'harga' => $data->harga,
+            'stok' => $data->stok,
+            'gambar' => $data->gambar,
+        ]);
+
+        return $this->cariBerdasarkanId((int) $pdo->lastInsertId())
+            ?? throw new \RuntimeException('Produk baru gagal dibaca ulang.');
+    }
+
+    public function perbarui(int $id, DataProduk $data): void
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'UPDATE produk SET kategori_id = :kategori, nama = :nama, deskripsi = :deskripsi,
+                               harga = :harga, stok = :stok, gambar = :gambar WHERE id = :id',
+        );
+        $pernyataan->execute([
+            'kategori' => $data->kategoriId,
+            'nama' => $data->nama,
+            'deskripsi' => $data->deskripsi,
+            'harga' => $data->harga,
+            'stok' => $data->stok,
+            'gambar' => $data->gambar,
+            'id' => $id,
+        ]);
+    }
+
+    public function ubahStatusAktif(int $id, bool $aktif): void
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare('UPDATE produk SET aktif = :aktif WHERE id = :id');
+        $pernyataan->execute(['aktif' => $aktif ? 1 : 0, 'id' => $id]);
+    }
+
+    public function ubahStok(int $id, int $stok): void
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare('UPDATE produk SET stok = :stok WHERE id = :id');
+        $pernyataan->execute(['stok' => $stok, 'id' => $id]);
     }
 
     /** @return array{0: string, 1: array<string, string|int>} */

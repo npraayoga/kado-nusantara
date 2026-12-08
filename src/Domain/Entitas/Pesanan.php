@@ -55,6 +55,11 @@ final class Pesanan
         $this->status = $statusBaru;
     }
 
+    public function tetapkanNomorResi(?string $nomorResi): void
+    {
+        $this->nomorResi = $nomorResi === null || $nomorResi === '' ? null : $nomorResi;
+    }
+
     /** BR-06: pelanggan hanya boleh membatalkan saat menunggu pembayaran; admin hingga diproses. */
     public function bisaDibatalkan(bool $olehAdmin): bool
     {

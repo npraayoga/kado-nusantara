@@ -6,6 +6,7 @@ namespace KadoNusantara\Presentasi\Pengendali;
 
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\AmbilDetailProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\CariProduk;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Rekomendasi\AmbilRekomendasiTerkait;
 use KadoNusantara\Domain\Pengecualian\ProdukTidakDitemukan;
 use KadoNusantara\Presentasi\Http\PermintaanHttp;
 use KadoNusantara\Presentasi\Http\ResponsHttp;
@@ -18,6 +19,7 @@ final class PengendaliProduk
         private readonly PenyajiTampilan $penyaji,
         private readonly CariProduk $cariProduk,
         private readonly AmbilDetailProduk $ambilDetailProduk,
+        private readonly AmbilRekomendasiTerkait $ambilRekomendasiTerkait,
         private readonly PengendaliGalat $pengendaliGalat,
     ) {
     }
@@ -48,6 +50,7 @@ final class PengendaliProduk
         return ResponsHttp::html($this->penyaji->render('produk_detail', [
             'judul' => $produk->nama,
             'produk' => $produk,
+            'terkait' => $this->ambilRekomendasiTerkait->jalankan($produk),
         ]));
     }
 }

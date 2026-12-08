@@ -8,7 +8,6 @@ use DateTimeImmutable;
 use KadoNusantara\Domain\Entitas\Produk;
 use KadoNusantara\Domain\Nilai\FilterProduk;
 use KadoNusantara\Domain\Nilai\HalamanProduk;
-use KadoNusantara\Domain\Nilai\StatusPesanan;
 use KadoNusantara\Domain\Nilai\UrutanProduk;
 use KadoNusantara\Domain\Repositori\RepositoriProduk;
 use PDO;
@@ -42,7 +41,7 @@ final class RepositoriProdukPdo implements RepositoriProduk
         $sql = 'SELECT ' . self::KOLOM_DASAR . ', COALESCE(t.terjual, 0) AS total_terjual
                 FROM produk p
                 JOIN kategori k ON k.id = p.kategori_id
-                LEFT JOIN (' . $this->subkuerTerjual() . ') t ON t.produk_id = p.id
+                LEFT JOIN (' . KuerPenjualan::subkuerTerjual() . ') t ON t.produk_id = p.id
                 WHERE ' . $kondisi . '
                 ORDER BY ' . $this->urutanSql($filter->urutan) . '
                 LIMIT :batas OFFSET :geser';
@@ -187,20 +186,6 @@ final class RepositoriProdukPdo implements RepositoriProduk
         };
     }
 
-    private function subkuerTerjual(): string
-    {
-        return 'SELECT ip.produk_id, SUM(ip.jumlah) AS terjual
-                FROM item_pesanan ip
-                JOIN pesanan o ON o.id = ip.pesanan_id
-                WHERE o.status IN (' . $this->daftarStatusValid() . ')
-                GROUP BY ip.produk_id';
-    }
-
-    private function daftarStatusValid(): string
-    {
-        return "'" . implode("','", StatusPesanan::nilaiValid()) . "'";
-    }
-
     /** @return list<int> */
     private function ambilIdTerlaris(): array
     {
@@ -208,7 +193,7 @@ final class RepositoriProdukPdo implements RepositoriProduk
             $pernyataan = $this->koneksi->ambil()->prepare(
                 'SELECT ip.produk_id FROM item_pesanan ip
                  JOIN pesanan o ON o.id = ip.pesanan_id
-                 WHERE o.status IN (' . $this->daftarStatusValid() . ')
+                 WHERE o.status IN (' . KuerPenjualan::daftarStatusValid() . ')
                  GROUP BY ip.produk_id
                  ORDER BY SUM(ip.jumlah) DESC, ip.produk_id ASC
                  LIMIT :batas',

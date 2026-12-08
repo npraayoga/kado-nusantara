@@ -1,6 +1,7 @@
 <?php
 /** @var \KadoNusantara\Presentasi\Penyaji\PenyajiTampilan $penyaji */
 /** @var \KadoNusantara\Domain\Entitas\Produk $produk */
+/** @var list<\KadoNusantara\Domain\Entitas\Produk> $terkait */
 $urlGambar = $penyaji->urlGambar($produk->gambar);
 $stok = $produk->stok();
 ?>
@@ -47,4 +48,15 @@ $stok = $produk->stok();
             <p><?= nl2br($penyaji->esc($produk->deskripsi)) ?></p>
         </div>
     </div>
+
+    <?php if ($terkait !== []): ?>
+        <section class="bagian-terkait" aria-labelledby="judul-terkait">
+            <h2 id="judul-terkait">Sering dibeli bersama</h2>
+            <div class="grid-produk">
+                <?php foreach ($terkait as $item): ?>
+                    <?= $penyaji->komponen('kartu_produk', ['produk' => $item]) ?>
+                <?php endforeach; ?>
+            </div>
+        </section>
+    <?php endif; ?>
 </div>

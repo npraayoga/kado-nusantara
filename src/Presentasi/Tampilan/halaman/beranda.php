@@ -2,6 +2,7 @@
 /** @var \KadoNusantara\Presentasi\Penyaji\PenyajiTampilan $penyaji */
 /** @var list<\KadoNusantara\Domain\Entitas\Kategori> $kategori */
 /** @var list<\KadoNusantara\Domain\Entitas\Produk> $produkTerbaru */
+/** @var \KadoNusantara\Aplikasi\KasusPenggunaan\Rekomendasi\HasilRekomendasiBeranda $rekomendasi */
 ?>
 <section class="hero">
     <div class="kontainer hero__isi">
@@ -19,6 +20,20 @@
         <?php endforeach; ?>
     </ul>
 </section>
+
+<?php if ($rekomendasi->daftarProduk !== []): ?>
+<section class="bagian kontainer" aria-labelledby="judul-rekomendasi">
+    <div class="bagian__kepala">
+        <h2 id="judul-rekomendasi"><?= $penyaji->esc($rekomendasi->judul()) ?></h2>
+        <?php if ($rekomendasi->personal): ?><p class="teks-redup">Berdasarkan pesanan Anda sebelumnya</p><?php endif; ?>
+    </div>
+    <div class="grid-produk">
+        <?php foreach ($rekomendasi->daftarProduk as $produk): ?>
+            <?= $penyaji->komponen('kartu_produk', ['produk' => $produk]) ?>
+        <?php endforeach; ?>
+    </div>
+</section>
+<?php endif; ?>
 
 <section class="bagian kontainer" aria-labelledby="judul-terbaru">
     <div class="bagian__kepala">

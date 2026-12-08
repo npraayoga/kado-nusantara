@@ -591,3 +591,5 @@ a.paginasi__tautan:hover { border-color: var(--warna-aksen); color: var(--warna-
 .tautan-aksi { white-space: nowrap; }
 .ringkasan__baris { column-gap: 0; }
 .ringkasan__baris dt { padding-right: var(--ruang-4); }
+
+.bagian-terkait { margin-top: var(--ruang-12); padding-top: var(--ruang-8); border-top: 1px solid var(--warna-garis); }

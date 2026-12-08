@@ -7,9 +7,12 @@ namespace KadoNusantara\Presentasi\Penyaji;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\DaftarKategori;
 use KadoNusantara\Aplikasi\Kontrak\IdentitasSesi;
 use KadoNusantara\Aplikasi\Kontrak\PenyimpanFlash;
+use KadoNusantara\Aplikasi\Kontrak\PenyimpanKeranjang;
 use KadoNusantara\Aplikasi\Kontrak\SesiPengguna;
 use KadoNusantara\Aplikasi\Kontrak\TokenCsrf;
 use KadoNusantara\Domain\Entitas\Kategori;
+use DateTimeImmutable;
+use KadoNusantara\Domain\Nilai\StatusPesanan;
 use RuntimeException;
 use Throwable;
 
@@ -31,6 +34,7 @@ final class PenyajiTampilan
         private readonly TokenCsrf $tokenCsrf,
         private readonly PenyimpanFlash $flash,
         private readonly DaftarKategori $daftarKategori,
+        private readonly PenyimpanKeranjang $penyimpanKeranjang,
     ) {
     }
 
@@ -128,7 +132,33 @@ final class PenyajiTampilan
 
     public function jumlahKeranjang(): int
     {
-        return 0;
+        return $this->penyimpanKeranjang->ambil()->jumlahItem();
+    }
+
+    /** Jalur halaman saat ini (tanpa host), dipakai sebagai tujuan kembali formulir tanpa JavaScript. */
+    public function urlSaatIni(): string
+    {
+        $url = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+
+        return str_starts_with($url, '/') && !str_starts_with($url, '//') ? $url : '/';
+    }
+
+    public function tanggal(DateTimeImmutable $waktu): string
+    {
+        $bulan = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        return $waktu->format('j') . ' ' . $bulan[(int) $waktu->format('n')] . ' ' . $waktu->format('Y, H.i');
+    }
+
+    /** Kelas CSS lencana untuk status pesanan; maknanya selalu ikut tertulis lewat label teks. */
+    public function kelasStatus(StatusPesanan $status): string
+    {
+        return match ($status) {
+            StatusPesanan::MenungguPembayaran => 'lencana--peringatan',
+            StatusPesanan::Dibayar, StatusPesanan::Selesai => 'lencana--sukses',
+            StatusPesanan::Dibatalkan => 'lencana--redup',
+            default => '',
+        };
     }
 
     /**
@@ -171,13 +201,16 @@ final class PenyajiTampilan
         }
 
         $penyaji = $this;
-        // Variabel data hanya hidup di dalam fungsi anonim ini agar tidak bocor ke lingkup lain.
+        // Nama variabel internal sengaja tidak lazim agar tidak bertabrakan dengan kunci data templat
+        // (mis. templat yang menerima variabel bernama "data" atau "berkas").
         return (static function () use ($berkas, $data, $penyaji): string {
-            extract($data, EXTR_SKIP);
-            ob_start();
-            require $berkas;
+            return (static function (string $__berkasTemplat, array $__dataTemplat, PenyajiTampilan $penyaji): string {
+                extract($__dataTemplat, EXTR_SKIP);
+                ob_start();
+                require $__berkasTemplat;
 
-            return (string) ob_get_clean();
+                return (string) ob_get_clean();
+            })($berkas, $data, $penyaji);
         })();
     }
 }

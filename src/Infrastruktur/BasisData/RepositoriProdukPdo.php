@@ -81,6 +81,73 @@ final class RepositoriProdukPdo implements RepositoriProduk
         return $this->petakanBanyak($pernyataan->fetchAll());
     }
 
+    public function cariBerdasarkanDaftarId(array $daftarId): array
+    {
+        if ($daftarId === []) {
+            return [];
+        }
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'SELECT ' . self::KOLOM_DASAR . ' FROM produk p JOIN kategori k ON k.id = p.kategori_id
+             WHERE p.id IN (' . $this->tandaTanya($daftarId) . ')',
+        );
+        $pernyataan->execute(array_values($daftarId));
+
+        return $this->petakanBerKunci($pernyataan->fetchAll());
+    }
+
+    public function kunciBaris(array $daftarId): array
+    {
+        if ($daftarId === []) {
+            return [];
+        }
+        // Tanpa JOIN agar hanya baris produk yang terkunci, bukan baris kategori.
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            "SELECT p.*, '' AS kategori_nama, '' AS kategori_slug FROM produk p
+             WHERE p.id IN (" . $this->tandaTanya($daftarId) . ') ORDER BY p.id ASC FOR UPDATE',
+        );
+        $pernyataan->execute(array_values($daftarId));
+
+        return $this->petakanBerKunci($pernyataan->fetchAll());
+    }
+
+    public function kurangiStok(int $id, int $jumlah): bool
+    {
+        // Syarat stok >= jumlah ada di klausa WHERE agar stok tidak pernah negatif walau ada balapan.
+        $pernyataan = $this->koneksi->ambil()->prepare(
+            'UPDATE produk SET stok = stok - :jumlah WHERE id = :id AND stok >= :minimal',
+        );
+        $pernyataan->execute(['jumlah' => $jumlah, 'id' => $id, 'minimal' => $jumlah]);
+
+        return $pernyataan->rowCount() === 1;
+    }
+
+    public function tambahStok(int $id, int $jumlah): void
+    {
+        $pernyataan = $this->koneksi->ambil()->prepare('UPDATE produk SET stok = stok + :jumlah WHERE id = :id');
+        $pernyataan->execute(['jumlah' => $jumlah, 'id' => $id]);
+    }
+
+    /** @param list<int> $daftar */
+    private function tandaTanya(array $daftar): string
+    {
+        return implode(',', array_fill(0, count($daftar), '?'));
+    }
+
+    /**
+     * @param list<array<string, mixed>> $barisBanyak
+     * @return array<int, Produk>
+     */
+    private function petakanBerKunci(array $barisBanyak): array
+    {
+        $hasil = [];
+        foreach ($barisBanyak as $baris) {
+            $produk = $this->petakan($baris);
+            $hasil[$produk->id] = $produk;
+        }
+
+        return $hasil;
+    }
+
     /** @return array{0: string, 1: array<string, string|int>} */
     private function susunKondisi(FilterProduk $filter): array
     {

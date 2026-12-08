@@ -11,6 +11,7 @@ $wajib ??= true;
 $nilai ??= '';
 $bantuan ??= null;
 $autolengkap ??= null;
+$batas ??= null;
 $galatKolom = $penyaji->galat($nama);
 $idBantuan = $nama . '-bantuan';
 $idGalat = $nama . '-galat';
@@ -22,12 +23,19 @@ $deskripsi = trim(($bantuan !== null ? $idBantuan . ' ' : '') . ($galatKolom !==
         <span class="bidang__penanda"><?= $wajib ? '(wajib)' : '(opsional)' ?></span>
     </label>
     <?php if ($bantuan !== null): ?><p class="bidang__bantuan" id="<?= $penyaji->esc($idBantuan) ?>"><?= $penyaji->esc($bantuan) ?></p><?php endif; ?>
-    <input class="bidang__isian" id="<?= $penyaji->esc($nama) ?>" name="<?= $penyaji->esc($nama) ?>"
-           type="<?= $penyaji->esc($jenis) ?>" value="<?= $penyaji->esc($jenis === 'password' ? '' : $nilai) ?>"
-           <?= $wajib ? 'required' : '' ?>
-           <?= $autolengkap !== null ? 'autocomplete="' . $penyaji->esc($autolengkap) . '"' : '' ?>
-           <?= $galatKolom !== null ? 'aria-invalid="true"' : '' ?>
-           <?= $deskripsi !== '' ? 'aria-describedby="' . $penyaji->esc($deskripsi) . '"' : '' ?>>
+    <?php
+    $atribut = ($wajib ? 'required ' : '')
+        . ($autolengkap !== null ? 'autocomplete="' . $penyaji->esc($autolengkap) . '" ' : '')
+        . ($galatKolom !== null ? 'aria-invalid="true" ' : '')
+        . ($deskripsi !== '' ? 'aria-describedby="' . $penyaji->esc($deskripsi) . '" ' : '')
+        . ($batas !== null ? 'maxlength="' . (int) $batas . '" ' : '');
+    ?>
+    <?php if ($jenis === 'textarea'): ?>
+        <textarea class="bidang__isian bidang__isian--area" id="<?= $penyaji->esc($nama) ?>" name="<?= $penyaji->esc($nama) ?>" rows="3" <?= $atribut ?>><?= $penyaji->esc($nilai) ?></textarea>
+    <?php else: ?>
+        <input class="bidang__isian" id="<?= $penyaji->esc($nama) ?>" name="<?= $penyaji->esc($nama) ?>"
+               type="<?= $penyaji->esc($jenis) ?>" value="<?= $penyaji->esc($jenis === 'password' ? '' : $nilai) ?>" <?= $atribut ?>>
+    <?php endif; ?>
     <?php if ($galatKolom !== null): ?>
         <p class="bidang__galat" id="<?= $penyaji->esc($idGalat) ?>"><?= $penyaji->esc($galatKolom) ?></p>
     <?php endif; ?>

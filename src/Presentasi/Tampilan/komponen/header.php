@@ -19,6 +19,7 @@ $kataCari = is_string($_GET['q'] ?? null) ? $_GET['q'] : '';
                 <?php if ($identitas->apakahAdmin()): ?>
                     <a class="tautan-aksi" href="/admin">Pengelola</a>
                 <?php endif; ?>
+                <a class="tautan-aksi" href="/pesanan">Pesanan Saya</a>
                 <span class="sapaan">Halo, <?= $penyaji->esc($penyaji->namaDepan()) ?></span>
                 <form action="/keluar" method="post" class="form-sebaris">
                     <?= $penyaji->bidangCsrf() ?>

@@ -11,24 +11,50 @@ use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\AmbilDetailProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\CariProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\DaftarKategori;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\TampilkanBeranda;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\HapusDariKeranjang;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\KosongkanKeranjang;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\LihatKeranjang;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\TambahKeKeranjang;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\UbahJumlahKeranjang;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\AmbilDetailPesanan;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\BatalkanPesanan;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\BuatPesanan;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\DaftarPesananPelanggan;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\SiapkanCheckout;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Pesanan\SimulasiBayar;
+use KadoNusantara\Aplikasi\Kontrak\PengelolaTransaksi;
+use KadoNusantara\Aplikasi\Kontrak\PenyimpanKeranjang;
 use KadoNusantara\Aplikasi\Kontrak\PenghashKataSandi;
 use KadoNusantara\Aplikasi\Kontrak\PenyimpanFlash;
 use KadoNusantara\Aplikasi\Kontrak\SesiPengguna;
 use KadoNusantara\Aplikasi\Kontrak\TokenCsrf;
+use KadoNusantara\Domain\Layanan\PembuatKodePesanan;
+use KadoNusantara\Domain\Layanan\PembuatReferensiPembayaran;
 use KadoNusantara\Domain\Repositori\RepositoriKategori;
+use KadoNusantara\Domain\Repositori\RepositoriPembayaran;
+use KadoNusantara\Domain\Repositori\RepositoriPesanan;
 use KadoNusantara\Domain\Repositori\RepositoriPengguna;
 use KadoNusantara\Domain\Repositori\RepositoriProduk;
 use KadoNusantara\Infrastruktur\BasisData\KoneksiBasisData;
+use KadoNusantara\Infrastruktur\BasisData\PengelolaTransaksiPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriKategoriPdo;
+use KadoNusantara\Infrastruktur\BasisData\RepositoriPembayaranPdo;
+use KadoNusantara\Infrastruktur\BasisData\RepositoriPesananPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriPenggunaPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriProdukPdo;
 use KadoNusantara\Infrastruktur\Keamanan\PenghashKataSandiBawaan;
 use KadoNusantara\Infrastruktur\Keamanan\TokenCsrfSesi;
 use KadoNusantara\Infrastruktur\Sesi\PenyimpanFlashSesi;
+use KadoNusantara\Infrastruktur\Sesi\PenyimpanKeranjangSesi;
 use KadoNusantara\Infrastruktur\Sesi\SesiPenggunaPhp;
+use KadoNusantara\Presentasi\Http\PenggunaMasuk;
 use KadoNusantara\Presentasi\Pengendali\PengendaliAutentikasi;
 use KadoNusantara\Presentasi\Pengendali\PengendaliBeranda;
+use KadoNusantara\Presentasi\Pengendali\PengendaliCheckout;
 use KadoNusantara\Presentasi\Pengendali\PengendaliGalat;
+use KadoNusantara\Presentasi\Pengendali\PengendaliKeranjang;
+use KadoNusantara\Presentasi\Pengendali\PengendaliPembayaran;
+use KadoNusantara\Presentasi\Pengendali\PengendaliPesanan;
 use KadoNusantara\Presentasi\Pengendali\PengendaliProduk;
 use KadoNusantara\Presentasi\Penjaga\Penjaga;
 use KadoNusantara\Presentasi\Penjaga\PenjagaAdmin;
@@ -73,6 +99,39 @@ final class Kontainer
                 new MasukAkun($this->repositoriPengguna(), $this->sesi()),
                 new KeluarAkun($this->sesi()),
             ),
+            PengendaliKeranjang::class => new PengendaliKeranjang(
+                $this->penyaji(),
+                $this->flash(),
+                $this->lihatKeranjang(),
+                new TambahKeKeranjang($this->penyimpanKeranjang(), $this->repositoriProduk()),
+                new UbahJumlahKeranjang($this->penyimpanKeranjang(), $this->repositoriProduk()),
+                new HapusDariKeranjang($this->penyimpanKeranjang()),
+                new KosongkanKeranjang($this->penyimpanKeranjang()),
+            ),
+            PengendaliCheckout::class => new PengendaliCheckout(
+                $this->penyaji(),
+                $this->flash(),
+                $this->penggunaMasuk(),
+                new SiapkanCheckout($this->lihatKeranjang(), $this->repositoriPengguna(), $this->ongkosKirim()),
+                $this->buatPesanan(),
+            ),
+            PengendaliPembayaran::class => new PengendaliPembayaran(
+                $this->penyaji(),
+                $this->flash(),
+                $this->penggunaMasuk(),
+                new AmbilDetailPesanan($this->repositoriPesanan()),
+                new SimulasiBayar($this->repositoriPesanan(), $this->repositoriPembayaran(), $this->pengelolaTransaksi()),
+                $this->pengendaliGalat(),
+            ),
+            PengendaliPesanan::class => new PengendaliPesanan(
+                $this->penyaji(),
+                $this->flash(),
+                $this->penggunaMasuk(),
+                new DaftarPesananPelanggan($this->repositoriPesanan()),
+                new AmbilDetailPesanan($this->repositoriPesanan()),
+                new BatalkanPesanan($this->repositoriPesanan(), $this->repositoriProduk(), $this->pengelolaTransaksi()),
+                $this->pengendaliGalat(),
+            ),
             PengendaliGalat::class => $this->pengendaliGalat(),
             default => throw new RuntimeException('Pengendali belum terdaftar di Kontainer: ' . $kelas),
         };
@@ -106,7 +165,37 @@ final class Kontainer
             $this->tokenCsrf(),
             $this->flash(),
             new DaftarKategori($this->repositoriKategori()),
+            $this->penyimpanKeranjang(),
         );
+    }
+
+    private function penggunaMasuk(): PenggunaMasuk
+    {
+        return $this->cache[PenggunaMasuk::class] ??= new PenggunaMasuk($this->sesi());
+    }
+
+    private function lihatKeranjang(): LihatKeranjang
+    {
+        return new LihatKeranjang($this->penyimpanKeranjang(), $this->repositoriProduk());
+    }
+
+    private function buatPesanan(): BuatPesanan
+    {
+        return new BuatPesanan(
+            $this->penyimpanKeranjang(),
+            $this->repositoriProduk(),
+            $this->repositoriPesanan(),
+            $this->pengelolaTransaksi(),
+            new PembuatKodePesanan(),
+            new PembuatReferensiPembayaran(),
+            $this->ongkosKirim(),
+        );
+    }
+
+    /** @return array<string, int> */
+    private function ongkosKirim(): array
+    {
+        return $this->konfigurasi['ongkos_kirim'];
     }
 
     private function tampilkanBeranda(): TampilkanBeranda
@@ -123,7 +212,13 @@ final class Kontainer
             if (!is_file($berkas)) {
                 throw new RuntimeException('config/basis_data.php belum dibuat (salin dari basis_data.contoh.php).');
             }
-            $this->cache[KoneksiBasisData::class] = new KoneksiBasisData(require $berkas);
+            $konfigurasiDb = require $berkas;
+            // Hanya untuk pengujian lokal: menjalankan server uji pada basis data terpisah.
+            $namaUji = getenv('KADO_NAMA_DB');
+            if (is_string($namaUji) && $namaUji !== '') {
+                $konfigurasiDb['nama_basis_data'] = $namaUji;
+            }
+            $this->cache[KoneksiBasisData::class] = new KoneksiBasisData($konfigurasiDb);
         }
 
         return $this->cache[KoneksiBasisData::class];
@@ -142,6 +237,26 @@ final class Kontainer
     private function repositoriPengguna(): RepositoriPengguna
     {
         return $this->cache[RepositoriPengguna::class] ??= new RepositoriPenggunaPdo($this->koneksiBasisData());
+    }
+
+    private function repositoriPesanan(): RepositoriPesanan
+    {
+        return $this->cache[RepositoriPesanan::class] ??= new RepositoriPesananPdo($this->koneksiBasisData());
+    }
+
+    private function repositoriPembayaran(): RepositoriPembayaran
+    {
+        return $this->cache[RepositoriPembayaran::class] ??= new RepositoriPembayaranPdo($this->koneksiBasisData());
+    }
+
+    private function pengelolaTransaksi(): PengelolaTransaksi
+    {
+        return $this->cache[PengelolaTransaksi::class] ??= new PengelolaTransaksiPdo($this->koneksiBasisData());
+    }
+
+    private function penyimpanKeranjang(): PenyimpanKeranjang
+    {
+        return $this->cache[PenyimpanKeranjang::class] ??= new PenyimpanKeranjangSesi();
     }
 
     private function sesi(): SesiPengguna

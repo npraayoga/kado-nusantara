@@ -1,0 +1,26 @@
+<?php
+/** @var \KadoNusantara\Presentasi\Penyaji\PenyajiTampilan $penyaji */
+/** @var string $konten */
+/** @var string|null $judul */
+$judulHalaman = isset($judul) ? $judul . ' | ' . $penyaji->namaToko() : $penyaji->namaToko();
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= $penyaji->esc($judulHalaman) ?></title>
+    <link rel="preload" href="<?= $penyaji->aset('fonts/dm-sans-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="<?= $penyaji->aset('css/token.css') ?>">
+    <link rel="stylesheet" href="<?= $penyaji->aset('css/dasar.css') ?>">
+    <link rel="stylesheet" href="<?= $penyaji->aset('css/komponen.css') ?>">
+</head>
+<body>
+    <a class="lompat-ke-konten" href="#konten-utama">Lompat ke konten</a>
+    <?= $penyaji->komponen('header') ?>
+    <main id="konten-utama" tabindex="-1">
+        <?= $konten ?>
+    </main>
+    <?= $penyaji->komponen('footer') ?>
+</body>
+</html>

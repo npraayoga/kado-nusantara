@@ -1,0 +1,135 @@
+/* ---------- Lompat ke konten ---------- */
+.lompat-ke-konten {
+    position: absolute;
+    left: var(--ruang-4);
+    top: -4rem;
+    z-index: 100;
+    padding: var(--ruang-3) var(--ruang-4);
+    background: var(--warna-teks);
+    color: #fff;
+    border-radius: var(--radius);
+}
+.lompat-ke-konten:focus { top: var(--ruang-2); color: #fff; }
+
+/* ---------- Tombol ---------- */
+.tombol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tinggi-sentuh);
+    padding: 0 var(--ruang-6);
+    font: 700 var(--teks-s) var(--font-isi);
+    text-decoration: none;
+    border: 2px solid transparent;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background-color var(--transisi), border-color var(--transisi), color var(--transisi);
+}
+.tombol--utama { background: var(--warna-aksen); color: #fff; }
+.tombol--utama:hover { background: var(--warna-aksen-tua); color: #fff; }
+.tombol--sekunder { background: var(--warna-permukaan); color: var(--warna-teks); border-color: var(--warna-garis); }
+.tombol--sekunder:hover { border-color: var(--warna-aksen); color: var(--warna-aksen-tua); }
+.tombol[disabled], .tombol[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Header ---------- */
+.header-situs {
+    background: var(--warna-permukaan);
+    border-bottom: 1px solid var(--warna-garis);
+}
+.header-situs__baris {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ruang-3) var(--ruang-4);
+    padding-block: var(--ruang-3);
+}
+.wordmark {
+    font-family: var(--font-judul);
+    font-weight: 600;
+    font-size: var(--teks-l);
+    color: var(--warna-teks);
+    text-decoration: none;
+}
+.wordmark:hover { color: var(--warna-aksen-tua); }
+
+.pencarian { display: flex; flex: 1 1 100%; order: 3; gap: var(--ruang-2); }
+.pencarian__kolom {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--tinggi-sentuh);
+    padding: 0 var(--ruang-4);
+    font: inherit;
+    color: var(--warna-teks);
+    background: var(--warna-permukaan);
+    border: 1px solid var(--warna-garis);
+    border-radius: var(--radius);
+}
+.pencarian__kolom:focus-visible { border-color: var(--warna-fokus); }
+
+.header-situs__aksi { display: flex; gap: var(--ruang-2); margin-left: auto; }
+.tautan-aksi {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ruang-2);
+    min-height: var(--tinggi-sentuh);
+    padding: 0 var(--ruang-3);
+    color: var(--warna-teks);
+    font-weight: 500;
+    text-decoration: none;
+}
+.tautan-aksi:hover { color: var(--warna-aksen-tua); text-decoration: underline; }
+
+.lencana-angka {
+    min-width: 1.5rem;
+    padding: 0 var(--ruang-2);
+    text-align: center;
+    font-size: var(--teks-xs);
+    font-weight: 700;
+    line-height: 1.5rem;
+    color: var(--warna-teks-aksen-lembut);
+    background: var(--warna-aksen-lembut);
+    border-radius: var(--radius-chip);
+}
+
+@media (min-width: 768px) {
+    .pencarian { flex: 1 1 auto; order: 0; max-width: 40rem; }
+    .header-situs__aksi { margin-left: 0; }
+}
+
+/* ---------- Hero ---------- */
+/* Gambar hero dipasang lewat CSS; bila berkas belum ada, latar lembut tetap tampil rapi. */
+.hero {
+    background-color: var(--warna-aksen-lembut);
+    background-image: url("../images/hero/beranda.jpg");
+    background-size: cover;
+    background-position: center;
+}
+.hero__isi { padding-block: var(--ruang-12); }
+.hero__isi h1, .hero__isi p { max-width: 36rem; }
+
+/* ---------- Footer ---------- */
+.footer-situs {
+    margin-top: var(--ruang-16);
+    padding-block: var(--ruang-8);
+    border-top: 1px solid var(--warna-garis);
+    background: var(--warna-permukaan);
+    font-size: var(--teks-s);
+}
+.footer-situs p { margin-bottom: var(--ruang-2); }
+
+/* ---------- Halaman galat ---------- */
+.halaman-galat { padding-block: var(--ruang-12); }
+.halaman-galat > * { max-width: 40rem; }
+.halaman-galat__kode {
+    margin: 0;
+    font-family: var(--font-judul);
+    font-size: var(--teks-xxl);
+    color: var(--warna-aksen);
+}
+.halaman-galat__rincian {
+    overflow-x: auto;
+    padding: var(--ruang-4);
+    font-size: var(--teks-xs);
+    background: var(--warna-bahaya-lembut);
+    border-radius: var(--radius);
+}

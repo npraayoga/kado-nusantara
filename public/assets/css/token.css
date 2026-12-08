@@ -1,0 +1,62 @@
+/* Token desain (PRD Bagian 10.1-10.2). Ubah nilai di sini, bukan di komponen. */
+@font-face {
+    font-family: "DM Sans";
+    src: url("../fonts/dm-sans-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Fraunces";
+    src: url("../fonts/fraunces-600-latin.woff2") format("woff2");
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    --warna-latar: #FFFCFA;
+    --warna-permukaan: #FFFFFF;
+    --warna-teks: #2A2325;
+    --warna-teks-redup: #6B5E62;
+    --warna-aksen: #B8416A;
+    --warna-aksen-tua: #9C3157;
+    --warna-aksen-lembut: #FBE8EC;
+    --warna-teks-aksen-lembut: #8F2C4F;
+    --warna-garis: #E8E1DE;
+    --warna-sukses: #2F6B3F;
+    --warna-sukses-lembut: #E6F2E9;
+    --warna-peringatan: #7A5200;
+    --warna-peringatan-lembut: #FFF1D6;
+    --warna-bahaya: #A32626;
+    --warna-bahaya-lembut: #FBE6E6;
+    --warna-fokus: #1F4FD8;
+
+    --font-judul: "Fraunces", Georgia, serif;
+    --font-isi: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --teks-xs: 0.875rem;
+    --teks-s: 1rem;
+    --teks-dasar: 1.0625rem;
+    --teks-m: 1.25rem;
+    --teks-l: 1.5rem;
+    --teks-xl: 2rem;
+    --teks-xxl: 2.5rem;
+
+    --ruang-1: 0.25rem;
+    --ruang-2: 0.5rem;
+    --ruang-3: 0.75rem;
+    --ruang-4: 1rem;
+    --ruang-6: 1.5rem;
+    --ruang-8: 2rem;
+    --ruang-12: 3rem;
+    --ruang-16: 4rem;
+
+    --radius: 10px;
+    --radius-chip: 999px;
+    --lebar-kontainer: 1200px;
+    --tinggi-sentuh: 2.75rem; /* 44px */
+    --bayangan-melayang: 0 2px 8px rgba(42, 35, 37, 0.12);
+    --transisi: 180ms ease;
+}

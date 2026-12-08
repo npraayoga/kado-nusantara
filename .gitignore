@@ -1,0 +1,6 @@
+config/basis_data.php
+public/uploads/produk/*
+!public/uploads/produk/.gitkeep
+*.log
+.idea/
+.vscode/

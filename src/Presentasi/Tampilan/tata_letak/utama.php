@@ -24,6 +24,11 @@ $judulHalaman = isset($judul) ? $judul . ' | ' . $penyaji->namaToko() : $penyaji
         <?= $konten ?>
     </main>
     <?= $penyaji->komponen('footer') ?>
+    <div class="wadah-toast" id="wadah-toast" aria-live="polite" aria-atomic="true"></div>
+    <script src="<?= $penyaji->aset('js/toast.js') ?>" defer></script>
+    <script src="<?= $penyaji->aset('js/keranjang.js') ?>" defer></script>
+    <script src="<?= $penyaji->aset('js/stepper.js') ?>" defer></script>
+    <script src="<?= $penyaji->aset('js/formulir.js') ?>" defer></script>
     <script src="<?= $penyaji->aset('js/menu.js') ?>" defer></script>
     <script src="<?= $penyaji->aset('js/filter.js') ?>" defer></script>
     <script src="<?= $penyaji->aset('js/kata-sandi.js') ?>" defer></script>

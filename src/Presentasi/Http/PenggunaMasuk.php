@@ -19,6 +19,12 @@ final class PenggunaMasuk
         return $this->sesi->identitas()?->id ?? throw new RuntimeException('Pengguna belum login.');
     }
 
+    /** Id pengguna bila sudah login, null untuk pengunjung (dipakai halaman publik seperti beranda). */
+    public function idAtauNull(): ?int
+    {
+        return $this->sesi->identitas()?->id;
+    }
+
     public function apakahAdmin(): bool
     {
         return $this->sesi->identitas()?->apakahAdmin() ?? false;

@@ -11,6 +11,8 @@ use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\AmbilDetailProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\CariProduk;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\DaftarKategori;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Katalog\TampilkanBeranda;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Rekomendasi\AmbilRekomendasiBeranda;
+use KadoNusantara\Aplikasi\KasusPenggunaan\Rekomendasi\AmbilRekomendasiTerkait;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\HapusDariKeranjang;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\KosongkanKeranjang;
 use KadoNusantara\Aplikasi\KasusPenggunaan\Keranjang\LihatKeranjang;
@@ -30,9 +32,11 @@ use KadoNusantara\Aplikasi\Kontrak\SesiPengguna;
 use KadoNusantara\Aplikasi\Kontrak\TokenCsrf;
 use KadoNusantara\Domain\Layanan\PembuatKodePesanan;
 use KadoNusantara\Domain\Layanan\PembuatReferensiPembayaran;
+use KadoNusantara\Domain\Layanan\PenyusunRekomendasi;
 use KadoNusantara\Domain\Repositori\RepositoriKategori;
 use KadoNusantara\Domain\Repositori\RepositoriPembayaran;
 use KadoNusantara\Domain\Repositori\RepositoriPesanan;
+use KadoNusantara\Domain\Repositori\RepositoriRekomendasi;
 use KadoNusantara\Domain\Repositori\RepositoriPengguna;
 use KadoNusantara\Domain\Repositori\RepositoriProduk;
 use KadoNusantara\Infrastruktur\BasisData\KoneksiBasisData;
@@ -40,6 +44,7 @@ use KadoNusantara\Infrastruktur\BasisData\PengelolaTransaksiPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriKategoriPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriPembayaranPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriPesananPdo;
+use KadoNusantara\Infrastruktur\BasisData\RepositoriRekomendasiPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriPenggunaPdo;
 use KadoNusantara\Infrastruktur\BasisData\RepositoriProdukPdo;
 use KadoNusantara\Infrastruktur\Keamanan\PenghashKataSandiBawaan;
@@ -85,11 +90,17 @@ final class Kontainer
     public function pengendali(string $kelas): object
     {
         return match ($kelas) {
-            PengendaliBeranda::class => new PengendaliBeranda($this->penyaji(), $this->tampilkanBeranda()),
+            PengendaliBeranda::class => new PengendaliBeranda(
+                $this->penyaji(),
+                $this->tampilkanBeranda(),
+                new AmbilRekomendasiBeranda($this->repositoriRekomendasi(), $this->repositoriProduk(), new PenyusunRekomendasi()),
+                $this->penggunaMasuk(),
+            ),
             PengendaliProduk::class => new PengendaliProduk(
                 $this->penyaji(),
                 new CariProduk($this->repositoriProduk(), (int) $this->konfigurasi['ukuran_halaman']),
                 new AmbilDetailProduk($this->repositoriProduk()),
+                new AmbilRekomendasiTerkait($this->repositoriRekomendasi(), $this->repositoriProduk(), new PenyusunRekomendasi()),
                 $this->pengendaliGalat(),
             ),
             PengendaliAutentikasi::class => new PengendaliAutentikasi(
@@ -237,6 +248,11 @@ final class Kontainer
     private function repositoriPengguna(): RepositoriPengguna
     {
         return $this->cache[RepositoriPengguna::class] ??= new RepositoriPenggunaPdo($this->koneksiBasisData());
+    }
+
+    private function repositoriRekomendasi(): RepositoriRekomendasi
+    {
+        return $this->cache[RepositoriRekomendasi::class] ??= new RepositoriRekomendasiPdo($this->koneksiBasisData());
     }
 
     private function repositoriPesanan(): RepositoriPesanan

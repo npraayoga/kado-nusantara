@@ -14,13 +14,18 @@ $judulHalaman = isset($judul) ? $judul . ' | ' . $penyaji->namaToko() : $penyaji
     <link rel="stylesheet" href="<?= $penyaji->aset('css/token.css') ?>">
     <link rel="stylesheet" href="<?= $penyaji->aset('css/dasar.css') ?>">
     <link rel="stylesheet" href="<?= $penyaji->aset('css/komponen.css') ?>">
+    <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
     <a class="lompat-ke-konten" href="#konten-utama">Lompat ke konten</a>
     <?= $penyaji->komponen('header') ?>
     <main id="konten-utama" tabindex="-1">
+        <?= $penyaji->komponen('pesan_kilat') ?>
         <?= $konten ?>
     </main>
     <?= $penyaji->komponen('footer') ?>
+    <script src="<?= $penyaji->aset('js/menu.js') ?>" defer></script>
+    <script src="<?= $penyaji->aset('js/filter.js') ?>" defer></script>
+    <script src="<?= $penyaji->aset('js/kata-sandi.js') ?>" defer></script>
 </body>
 </html>

@@ -72,3 +72,6 @@ img { max-width: 100%; height: auto; display: block; }
         scroll-behavior: auto !important;
     }
 }
+
+/* Atribut hidden harus selalu menang atas display bawaan komponen. */
+[hidden] { display: none !important; }
